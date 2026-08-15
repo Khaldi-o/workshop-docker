@@ -19,7 +19,7 @@ COPY src/ ./src/
 RUN uv sync --locked
 
 # Copy application code
-COPY pipeline.py pipeline.py
+COPY ingest_data.py .
 
 # Au lieu de : ENTRYPOINT ["uv", "run", "python", "pipeline.py"] car on a ajouté ENV PATH en haut donc prendra en charge la version du python.
-ENTRYPOINT ["python", "pipeline.py"]
+ENTRYPOINT ["python", "ingest_data.py"]

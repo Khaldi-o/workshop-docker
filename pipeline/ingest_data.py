@@ -1,23 +1,7 @@
-#!/usr/bin/env python
-# coding: utf-8
-
-# In[1]:
-
-
 import pandas as pd
+import click
 from sqlalchemy import create_engine
-#une librairie qui permet de suivre le progres de l'ingestion des data
 from tqdm.auto import tqdm
-
-
-pd.__file__
-
-
-#Un URL c'est ça ⬇ mais pour une meilleure ergonomie
-#url = 'https://github.com/DataTalksClub/nyc-tlc-data/releases/download/yellow/yellow_tripdata_2021-01.csv.gz'
-
-
-# In[7]:
 
 
 dtype = {
@@ -44,55 +28,27 @@ parse_dates = [
     "tpep_dropoff_datetime"
 ]
 
-# df = pd.read_csv(
-#     url,
-#     dtype=dtype,
-#     parse_dates=parse_dates
-# )
 
+@click.command()
+@click.option("--pg-user", default="root", show_default=True, help="Postgres user.")
+@click.option("--pg-password", default="root", show_default=True, help="Postgres password.")
+@click.option("--pg-host", default="localhost", show_default=True, help="Postgres host.")
+@click.option("--pg-port", default="5432", show_default=True, help="Postgres port.")
+@click.option("--pg-db", default="ny_taxi", show_default=True, help="Postgres database name.")
+@click.option("--year", default=2021, show_default=True, type=int, help="Year to ingest.")
+@click.option("--month", default=1, show_default=True, type=int, help="Month to ingest.")
+@click.option('--target-table', default='yellow_taxi_data', help='Target table name')
+@click.option("--chunk-size", default=100000, show_default=True, type=int, help="Chunk size for CSV ingestion.")
 
-# In[8]:
+def run(pg_user, pg_password, pg_host, pg_port, pg_db, year, month, target_table, chunk_size):
 
+    prefix = "https://github.com/DataTalksClub/nyc-tlc-data/releases/download/yellow/"
+    url = f"{prefix}/yellow_tripdata_{year}-{month:02d}.csv.gz"
 
-#df.head(10)
+    engine = create_engine(
+        f"postgresql+psycopg://{pg_user}:{pg_password}@{pg_host}:{pg_port}/{pg_db}"
+    )
 
-
-# In[9]:
-
-
-#df['tpep_pickup_datetime']
-
-
-# Afficher le SCHEMA DDL
-#print(pd.io.sql.get_schema(df, name='yellow_taxi_data', con=engine))
-
-
-# In[26]:
-
-
-#créer une table (head(0) c pour créer juste l'entete - squelette de table -schema) dans postgres
-#df.head(n=0).to_sql(name='yellow_taxi_data', con=engine, if_exists='replace')
-
-def run():
-    pg_user = 'root'
-    pg_password = 'root'
-    pg_host = 'localhost'
-    pg_port = '5432'
-    pg_db = 'ny_taxi'
-
-    year = 2021
-    month = 1
-
-    chunk_size = 100000
-
-    target_table = 'yellow_taxi_data'
-
-    prefix ='https://github.com/DataTalksClub/nyc-tlc-data/releases/download/yellow/'
-    url = f'{prefix}/yellow_tripdata_{year}-{month:02d}.csv.gz'
-
-    engine = create_engine(f'postgresql+psycopg://{pg_user}:{pg_password}@{pg_host}:{pg_port}/{pg_db}')
-
-# insert data in batches (de 100K) instead of insert it at once
     df_iter = pd.read_csv(
         url,
         dtype=dtype,
@@ -101,28 +57,22 @@ def run():
         chunksize=chunk_size,
     )
 
-
-
-    # insert data par chunk de 100k dans notre postgres (on a ajouté tqdm)
     first = True
     for df_chunk in tqdm(df_iter):
         if first:
             df_chunk.head(n=0).to_sql(
-                name= target_table, 
-                con=engine, 
-                if_exists='replace'
+                name=target_table,
+                con=engine,
+                if_exists="replace"
             )
             first = False
+
         df_chunk.to_sql(
             name=target_table,
-            con=engine, 
-            if_exists='append'
+            con=engine,
+            if_exists="append"
         )
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     run()
-
-
-
-
